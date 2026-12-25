@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Start</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+html { background: #000; color: #e0e0e0; font: 20px sans-serif; }
+body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center; text-align: center; }
+p { padding: 1em; cursor: pointer; }
+</style>
+</head>
+<body>
+<p id="line">Loading...</p>
+<script>
+(async function () {
+	const PAGES = [["1f219f24250d","934f2b74a1420d46.bin"]];
+	const HERE = location.pathname.replace(/[^/]*$/, '');
+	const KEY = HERE + 'key';
+	const ROOM = HERE + 'room';
+	const ONCE = HERE + 'once';
+	const given = new URLSearchParams(location.hash.slice(1));
+	if (location.hash) history.replaceState(null, '', HERE);
+
+	function recall(store, name) {
+		try {
+			return window[store].getItem(name) || '';
+		} catch (error) {
+			return '';
+		}
+	}
+
+	function keep(store, name, value) {
+		try {
+			window[store].setItem(name, value);
+		} catch (error) {}
+	}
+
+	function stop(words, onTap) {
+		const line = document.getElementById('line');
+		line.textContent = words;
+		line.onclick = onTap;
+	}
+
+	function reloadWith(fragment) {
+		history.replaceState(null, '', HERE + '#' + fragment);
+		location.reload();
+	}
+
+	async function openerOf(text) {
+		const raw = Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0); });
+		const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+		return async function (sealed) {
+			return new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: sealed.subarray(0, 12)}, key, sealed.subarray(12)));
+		};
+	}
+
+	async function openWith(text, sealed) {
+		try {
+			const open = await openerOf(text);
+			const packed = await open(sealed);
+			const page = await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+			return {text: text, open: open, page: page};
+		} catch (error) {
+			return null;
+		}
+	}
+
+	async function forgetOldCopy() {
+		const worker = navigator.serviceWorker && navigator.serviceWorker.controller && await navigator.serviceWorker.getRegistration();
+		if (!worker || recall('sessionStorage', ONCE)) return false;
+		keep('sessionStorage', ONCE, '1');
+		await worker.unregister();
+		return true;
+	}
+
+	if (!window.isSecureContext) return stop('This page needs an address that starts with https.');
+	if (given.get('r')) {
+		keep('sessionStorage', 'room', given.get('r'));
+	} else if (given.get('k') && !given.get('b')) {
+		keep('sessionStorage', 'room', '');
+		keep('sessionStorage', 'version', '');
+		keep('localStorage', ROOM, '');
+	} else if (!recall('sessionStorage', 'room')) keep('sessionStorage', 'room', recall('localStorage', ROOM));
+	const wanted = recall('sessionStorage', 'version');
+	const file = (PAGES.find(function (page) { return page[0] === wanted; }) || PAGES[0])[1];
+	let sealed;
+	try {
+		const response = await fetch(file);
+		if (!response.ok) throw new Error(response.status);
+		sealed = new Uint8Array(await response.arrayBuffer());
+	} catch (error) {
+		return stop("This page can't be loaded. Check your connection, then tap here.", function () { reloadWith(given); });
+	}
+	let opened = given.get('k') && await openWith(given.get('k'), sealed);
+	if (!opened && given.get('k') && await forgetOldCopy()) return reloadWith(given);
+	if (!opened) opened = await openWith(recall('localStorage', KEY), sealed);
+	if (!opened) {
+		return stop("This link isn't complete. Open the whole link that you were given.", function () {
+			const pasted = window.prompt('Paste the whole link here:') || '';
+			if (pasted.includes('#')) reloadWith(pasted.split('#')[1]);
+		});
+	}
+	keep('localStorage', KEY, opened.text);
+	keep('sessionStorage', ONCE, '');
+	window.sealed = {
+		open: opened.open,
+		link: function (room) {
+			return location.origin + HERE + '#k=' + opened.text + (room ? '&r=' + room : '');
+		},
+		keepRoom: function (room) {
+			keep('sessionStorage', 'room', room);
+			keep('localStorage', ROOM, room);
+			if (!room) keep('sessionStorage', 'version', '');
+		},
+		useVersion: function (version, room) {
+			if (version === recall('sessionStorage', 'version') || !PAGES.some(function (page) { return page[0] === version; })) return false;
+			keep('sessionStorage', 'version', version);
+			keep('sessionStorage', 'room', room);
+			location.reload();
+			return true;
+		},
+	};
+	document.open();
+	document.write(opened.page);
+	document.close();
+	window.addEventListener('hashchange', function () { location.reload(); });
+})();
+</script>
+</body>
+</html>
