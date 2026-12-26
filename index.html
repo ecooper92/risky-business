@@ -18,7 +18,7 @@ p { padding: 1em; cursor: pointer; }
 <p id="line">Loading...</p>
 <script>
 (async function () {
-	const PAGES = [["1f219f24250d","934f2b74a1420d46.bin"]];
+	const PAGES = [["f9cafd40cc9f","ab4615ff2461a651.bin"],["1f219f24250d","934f2b74a1420d46.bin"]];
 	const HERE = location.pathname.replace(/[^/]*$/, '');
 	const KEY = HERE + 'key';
 	const ROOM = HERE + 'room';
@@ -79,9 +79,11 @@ p { padding: 1em; cursor: pointer; }
 	}
 
 	if (!window.isSecureContext) return stop('This page needs an address that starts with https.');
+	let opensMenu = false;
 	if (given.get('r')) {
 		keep('sessionStorage', 'room', given.get('r'));
 	} else if (given.get('k') && !given.get('b')) {
+		opensMenu = true;
 		keep('sessionStorage', 'room', '');
 		keep('sessionStorage', 'version', '');
 		keep('localStorage', ROOM, '');
@@ -108,6 +110,7 @@ p { padding: 1em; cursor: pointer; }
 	keep('localStorage', KEY, opened.text);
 	keep('sessionStorage', ONCE, '');
 	window.sealed = {
+		opensMenu: opensMenu,
 		open: opened.open,
 		link: function (room) {
 			return location.origin + HERE + '#k=' + opened.text + (room ? '&r=' + room : '');
