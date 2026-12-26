@@ -18,13 +18,17 @@ p { padding: 1em; cursor: pointer; }
 <p id="line">Loading...</p>
 <script>
 (async function () {
-	const PAGES = [["4b2c27fa073d","51b5b5d22e728a3b.bin"],["f9cafd40cc9f","ab4615ff2461a651.bin"],["1f219f24250d","934f2b74a1420d46.bin"]];
+	const PAGES = [["4b2c27fa073d+a4a2e45cedad","df0426178496988c.bin"],["4b2c27fa073d","51b5b5d22e728a3b.bin"],["f9cafd40cc9f","ab4615ff2461a651.bin"],["1f219f24250d","934f2b74a1420d46.bin"]];
 	const HERE = location.pathname.replace(/[^/]*$/, '');
 	const KEY = HERE + 'key';
 	const ROOM = HERE + 'room';
 	const ONCE = HERE + 'once';
 	const given = new URLSearchParams(location.hash.slice(1));
 	if (location.hash) history.replaceState(null, '', HERE);
+
+	function knows(page, version) {
+		return page[0].split('+').includes(version);
+	}
 
 	function recall(store, name) {
 		try {
@@ -89,7 +93,7 @@ p { padding: 1em; cursor: pointer; }
 		keep('localStorage', ROOM, '');
 	} else if (!recall('sessionStorage', 'room')) keep('sessionStorage', 'room', recall('localStorage', ROOM));
 	const wanted = recall('sessionStorage', 'version');
-	const file = (PAGES.find(function (page) { return page[0] === wanted; }) || PAGES[0])[1];
+	const file = (PAGES.find(function (page) { return knows(page, wanted); }) || PAGES[0])[1];
 	let sealed;
 	try {
 		const response = await fetch(file);
@@ -121,7 +125,7 @@ p { padding: 1em; cursor: pointer; }
 			if (!room) keep('sessionStorage', 'version', '');
 		},
 		useVersion: function (version, room) {
-			if (version === recall('sessionStorage', 'version') || !PAGES.some(function (page) { return page[0] === version; })) return false;
+			if (version === recall('sessionStorage', 'version') || !PAGES.some(function (page) { return knows(page, version); })) return false;
 			keep('sessionStorage', 'version', version);
 			keep('sessionStorage', 'room', room);
 			location.reload();
